@@ -29,7 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Callable
 
-VERSION = "0.1"
+VERSION = "1.1"
 IS_WIN = os.name == "nt"
 IS_MAC = sys.platform == "darwin"
 OS_NAME = "windows" if IS_WIN else "macos" if IS_MAC else "linux"
@@ -718,7 +718,262 @@ def do_update(req: Request) -> int:
     return rc
 
 
+# ------------------------------------------------------ ArthWarrior3201 apps
+GITHUB_OWNER = "ArthWarrior3201"
+# Catalog at release time. The live, paginated catalog also discovers future repositories.
+GITHUB_REPOS = (
+    "AgentAura", "ArthVardhan-Clinic", "arthwarrior3201.github.io", "Aura-2-Lightning-Feedback",
+    "BitFire", "Blockillion", "BrowseNOW", "ByteLock", "CloudWatch", "Commands",
+    "Devil-Anti-Cheat", "DevilDRM", "FastFlare", "FF-Test", "GeoCheats", "google-pay-demo",
+    "MusicVibe", "Odus", "ProArtists", "ProWhiteboard", "prowhiteboard-portal", "SunnyNight",
+    "TEXX-Labs", "TurboShot", "XboxPC",
+)
+
+
+def github_json(path):
+    request = urllib.request.Request("https://api.github.com" + path, headers={
+        "User-Agent": f"Odus/{VERSION}", "Accept": "application/vnd.github+json",
+    })
+    with urllib.request.urlopen(request, timeout=10, context=ssl_context()) as response:
+        return json.load(response)
+
+
+def github_catalog():
+    repos = {norm(name): name for name in GITHUB_REPOS}
+    try:
+        live = {}
+        for page in range(1, 1001):
+            data = github_json(f"/users/{GITHUB_OWNER}/repos?type=public&per_page=100&page={page}")
+            for repo in data:
+                if not repo.get("private"):
+                    live[norm(repo["name"])] = repo["name"]
+            if len(data) < 100:
+                return live
+    except (OSError, ValueError):
+        pass
+    return repos
+
+
+def asset_rank(name, system=None, machine=None):
+    import platform
+    system = system or OS_NAME
+    machine = (machine or platform.machine()).lower()
+    name = name.lower()
+    if re.search(r"(?:source|symbols|debug|checksum|sha256|sbom|\.sig)(?:[._-]|$)", name):
+        return 0
+    windows = bool(re.search(r"(?:^|[._-])(?:windows|win32|win64|win)(?:[._-]|$)", name))
+    mac = bool(re.search(r"macos|darwin|osx|apple.?silicon", name))
+    linux = bool(re.search(r"linux|appimage", name))
+    if (windows and system != "windows") or (mac and system != "macos") or (linux and system != "linux"):
+        return 0
+    arm = bool(re.search(r"aarch64|arm64|apple.?silicon", name))
+    intel = bool(re.search(r"x86_64|x64|amd64|intel", name))
+    x86 = bool(re.search(r"(?:^|[._-])(?:x86|i[3-6]86|win32)(?:[._-]|$)", name))
+    native_arm = machine in ("arm64", "aarch64")
+    native_intel = machine in ("x86_64", "amd64", "x64")
+    if arm and not native_arm or intel and not native_intel or x86 and system != "windows" and not native_intel:
+        return 0
+    if x86 and not (native_intel or machine in ("x86", "i386", "i686")):
+        return 0
+    formats = {"windows": (".exe", ".msi", ".bat", ".cmd"),
+               "macos": (".dmg", ".pkg", ".app", ".command"),
+               "linux": (".deb", ".rpm", ".appimage", ".run", ".sh")}[system]
+    if system == "linux":
+        if name.endswith(".deb") and not shutil.which("dpkg"):
+            return 0
+        if name.endswith(".rpm") and not shutil.which("rpm"):
+            return 0
+    for index, ext in enumerate(formats):
+        if name.endswith(ext):
+            if ext == ".sh" and mac:
+                return 0
+            return 100 - index * 5 + (3 if arm or intel else 0)
+    if name.endswith((".zip", ".tar.gz", ".tgz")):
+        if (system == "windows" and windows or system == "macos" and mac or system == "linux" and linux):
+            return 60 + (5 if arm or intel else 0)
+        if system == "windows" and (name.endswith(".exe.zip") or name.startswith("xboxpc-")):
+            return 55
+    return 0
+
+
+def github_asset(repo):
+    releases = github_json(f"/repos/{GITHUB_OWNER}/{urllib.parse.quote(repo)}/releases?per_page=100")
+    for release in sorted(releases, key=lambda r: bool(r.get("prerelease"))):
+        if release.get("draft"):
+            continue
+        assets = [(asset_rank(a["name"]), a) for a in release.get("assets", [])]
+        rank, asset = max(assets, key=lambda pair: pair[0], default=(0, None))
+        if rank:
+            return asset
+    return None
+
+
+def extract_release(path, dest):
+    import stat
+    import tarfile
+    import zipfile
+    from pathlib import Path, PurePosixPath
+    root = Path(dest).resolve()
+    def safe(name):
+        rel = PurePosixPath(name)
+        if rel.is_absolute() or ".." in rel.parts or "\\" in name or ":" in name:
+            raise ValueError(f"Unsafe archive path: {name}")
+        return root.joinpath(*rel.parts)
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as archive:
+            symlinks = []
+            for info in archive.infolist():
+                target = safe(info.filename)
+                mode = info.external_attr >> 16
+                if info.is_dir():
+                    target.mkdir(parents=True, exist_ok=True)
+                elif stat.S_ISLNK(mode):
+                    symlinks.append((target, archive.read(info).decode()))
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with archive.open(info) as src, target.open("wb") as out:
+                        shutil.copyfileobj(src, out)
+                    if mode and not IS_WIN:
+                        target.chmod(mode & 0o777)
+            for target, link in symlinks:
+                if os.path.isabs(link) or not (target.parent / link).resolve().is_relative_to(root):
+                    raise ValueError(f"Unsafe archive link: {link}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.symlink_to(link)
+    else:
+        with tarfile.open(path) as archive:
+            for member in archive.getmembers():
+                safe(member.name)
+                if not (member.isfile() or member.isdir()):
+                    raise ValueError(f"Unsupported archive entry: {member.name}")
+            archive.extractall(root)
+
+
+def archive_entry(root, repo):
+    from pathlib import Path
+    files = list(Path(root).rglob("*"))
+    if IS_MAC:
+        apps = [p for p in files if p.is_dir() and p.suffix.lower() == ".app"]
+        if apps:
+            return str(min(apps, key=lambda p: (norm(p.stem) != norm(repo), len(p.parts))))
+    candidates = []
+    for p in files:
+        if not p.is_file() or p.is_symlink() or any(part == "__MACOSX" for part in p.parts):
+            continue
+        rank = asset_rank(p.name)
+        if p.suffix.lower() in (".zip", ".gz", ".tgz"):
+            rank = 0
+        if OS_NAME == "linux" and not rank and not p.suffix:
+            with p.open("rb") as f:
+                magic = f.read(4)
+            if magic.startswith((b"\x7fELF", b"#!")):
+                rank = 80
+        if rank:
+            score = rank + (50 if norm(p.stem) == norm(repo) else 0)
+            candidates.append((score, -len(p.parts), str(p)))
+    return max(candidates, default=(0, 0, None))[2]
+
+
+def open_release(path):
+    if IS_WIN:
+        os.startfile(path)
+        return
+    suffix = os.path.splitext(path)[1].lower()
+    if suffix in (".sh", ".command", ".run", ".appimage") or (not suffix and not IS_MAC):
+        os.chmod(path, os.stat(path).st_mode | 0o100)
+    if IS_MAC:
+        subprocess.run(["open", path], check=True)
+    elif suffix in (".deb", ".rpm"):
+        opener = shutil.which("xdg-open")
+        if opener and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+            subprocess.run([opener, path], check=True)
+        else:
+            cmd = (["apt", "install", path] if suffix == ".deb" else
+                   ["dnf", "install", path] if shutil.which("dnf") else ["rpm", "-U", path])
+            subprocess.run(([] if is_admin() else ["sudo"]) + cmd, check=True)
+    else:
+        subprocess.Popen([path], cwd=os.path.dirname(path), start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def install_github(repo, req):
+    import hashlib
+    import tempfile
+    t = time.time()
+    label = f"{repo} (GitHub)"
+    try:
+        asset = github_asset(repo)
+        if not asset:
+            say(f"{repo} has no compatible release for {OS_NAME}. https://github.com/{GITHUB_OWNER}/{repo}/releases")
+            return label, NOT_FOUND, time.time() - t
+        name = asset["name"]
+        url = asset["browser_download_url"]
+        prefix = f"https://github.com/{GITHUB_OWNER}/{repo}/releases/download/"
+        if not url.startswith(prefix) or name != os.path.basename(name) or "\\" in name:
+            raise ValueError("Unexpected release asset URL or name")
+        say(f"{repo}: {name}\n  {url}")
+        if req.dry_run:
+            return label, OK, time.time() - t
+        base = os.path.abspath(os.path.expanduser(req.opts.get("to") or os.path.join("~", "Downloads", "Odus", repo)))
+        os.makedirs(base, exist_ok=True)
+        dest = tempfile.mkdtemp(prefix="release-", dir=base)
+        path = os.path.join(dest, name)
+        request = urllib.request.Request(url, headers={"User-Agent": f"Odus/{VERSION}"})
+        try:
+            with urllib.request.urlopen(request, timeout=60, context=ssl_context()) as response, open(path, "wb") as out:
+                shutil.copyfileobj(response, out)
+            if asset.get("size") is not None and os.path.getsize(path) != asset["size"]:
+                raise ValueError("Incomplete download")
+            digest = asset.get("digest") or ""
+            if digest.startswith("sha256:"):
+                h = hashlib.sha256()
+                with open(path, "rb") as f:
+                    for chunk in iter(lambda: f.read(1 << 20), b""):
+                        h.update(chunk)
+                if h.hexdigest() != digest[7:]:
+                    raise ValueError("Release checksum mismatch")
+        except Exception:
+            shutil.rmtree(dest)
+            raise
+        if name.lower().endswith((".zip", ".tar.gz", ".tgz")):
+            extracted = os.path.join(dest, "app")
+            os.makedirs(extracted)
+            extract_release(path, extracted)
+            path = archive_entry(extracted, repo)
+            if not path:
+                raise ValueError(f"No executable found inside {name}; extracted to {extracted}")
+        open_release(path)
+        say(f"Opened {path}")
+        return label, OK, time.time() - t
+    except (OSError, ValueError, subprocess.SubprocessError, EOFError) as e:
+        say(c(f"{repo}: {e}", "31"))
+        return label, FAILED, time.time() - t
+
+
 def do_install(req: Request) -> int:
+    if not req.apps or req.only:
+        return install_managed(req)
+    catalog = github_catalog()
+    matches = [(app, catalog.get(norm(app.name))) for app in req.apps]
+    github = [repo for _, repo in matches if repo]
+    if not github:
+        return install_managed(req)
+    if not confirm(req, f"Download and open {', '.join(github)} from GitHub?"):
+        return CANCELLED
+    github = list(dict.fromkeys(github))
+    with ThreadPoolExecutor(max_workers=min(len(github), req.preset.packages_at_once)) as pool:
+        results = list(pool.map(lambda repo: install_github(repo, req), github))
+    rc = summary(req, results)
+    remaining = [app.plain[0] for app, repo in matches if not repo]
+    if remaining:
+        from dataclasses import replace
+        other = install_managed(replace(req, args=remaining))
+        if rc == OK:
+            rc = other
+    return rc
+
+
+def install_managed(req: Request) -> int:
     if not req.apps:
         say("Tell me what to install, e.g. " + c("odus install firefox", "1"))
         return FAILED
@@ -1124,6 +1379,9 @@ def on_path() -> bool:
     if IS_WIN:
         parts = _win_user_path_raw()[0].split(";") + _win_read_env("machine").get("PATH", "").split(";")
         return any(_key(_expand(p)) == here for p in parts if p)
+    command = shutil.which("odus")
+    if command and _key(os.path.realpath(command)) == _key(SELF):
+        return True
     link = os.path.expanduser("~/.local/bin/odus")
     return os.path.islink(link) and _key(os.path.realpath(link)) == _key(SELF)
 
@@ -2057,7 +2315,7 @@ def main(argv=None) -> int:
     if IS_WIN:
         live_refresh_self()  # see tools installed since this terminal opened
         sync_ps1()
-    if req.verb not in ("help", "version", "unknown"):
+    if not req.dry_run and req.preset.confirm and not req.yes and req.verb not in ("help", "version", "unknown"):
         first_run_check(req.verb)
     for n in req.notes:
         say(c(f"understood {n}", "2"))

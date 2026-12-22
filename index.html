@@ -223,7 +223,7 @@
     a.querySelector("strong").textContent = name;
     a.querySelector("span").textContent = note + " - " + asset.name;
     // the download starts as normal; the page switches to the thank-you screen
-    a.addEventListener("click", () => thanks(id, name, asset));
+    if (!/\.(exe|dmg|deb|rpm|zip)$/i.test(asset.name)) a.addEventListener("click", () => thanks(id, name, asset));
     return a;
   }
 
@@ -307,15 +307,19 @@
     };
     const win = find(".bat", ".cmd"), mac = find(".command", ".sh"), linux = find(".sh"), py = find(".py");
     options.replaceChildren();
-    if (win) options.append(card("windows", "Windows", win, "Command Prompt"));
-    if (mac) options.append(card("macos", "macOS", mac, "Terminal"));
-    if (linux) options.append(card("linux", "Linux", linux, "Terminal"));
+    for (const [id, title, ext] of [["windows", "Windows installer", ".exe"], ["macos", "macOS disk image", ".dmg"], ["linux", "Debian / Ubuntu", ".deb"], ["linux", "Fedora / RHEL", ".rpm"], ["macos", "macOS app ZIP", ".app.zip"]]) {
+      const native = find(ext);
+      if (native) options.append(card(id, title, native, "Install"));
+    }
+    if (win) options.append(card("windows", "Windows portable", win, "Command Prompt"));
+    if (mac) options.append(card("macos", "macOS portable", mac, "Terminal"));
+    if (linux) options.append(card("linux", "Linux portable", linux, "Terminal"));
     if (py) {
       const src = card("source", "Python source", py, "Any system");
       src.classList.add("source");
       options.append(src);
     }
-    if (!win && !mac && !linux && !py) {
+    if (!options.children.length) {
       const none = document.createElement("div");
       none.className = "none";
       none.textContent = "This release has no downloads for Windows, macOS or Linux.";

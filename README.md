@@ -14,16 +14,16 @@ Get the latest version from the
 [releases page](https://github.com/ArthWarrior3201/Odus/releases/latest).
 It's a single file, and you don't need to install Python.
 
-- **Windows:** download `odus.bat`, then double-click it or run it in Command
+- **Windows:** install `Odus-Setup.exe`, or download `odus.bat`, then double-click it or run it in Command
   Prompt. If Windows warns about a downloaded file, choose **Run** (or
   **More info > Run anyway**).
-- **macOS:** download `odus.command`, then run `chmod +x odus.command` once in
+- **macOS:** download `Odus.dmg` and drag the app to Applications, or download `odus.command`, then run `chmod +x odus.command` once in
   Terminal. After that, double-click it, or run `./odus.command`. If macOS
   says it can't check the developer, right-click it and choose **Open**.
   On **macOS Tahoe 26 (Developer Beta) or newer** that no longer works (nor does
   **Open Anyway**); remove the quarantine flag instead, then open it as usual:
   `xattr -d com.apple.quarantine odus.command`
-- **Linux:** download `odus.sh`, then run `chmod +x odus.sh` and `./odus.sh`.
+- **Linux:** install the `.deb` or `.rpm` package for your distribution, or download `odus.sh`, then run `chmod +x odus.sh` and `./odus.sh`.
 - **Any system with Python 3.9+:** download `odus.py` and run `python odus.py`.
 
 ### No Python? No problem
@@ -87,6 +87,26 @@ was changed.
 
 Supported: **Windows** winget, scoop, choco · **macOS** brew · **Linux** apt,
 dnf, pacman, zypper, apk, flatpak, snap, brew.
+
+### ArthWarrior3201 apps
+
+Odus 1.1 recognizes every public repository under ArthWarrior3201 and refreshes
+its repository catalog from GitHub, so new repositories are discovered automatically.
+
+```
+odus install BitFire
+odus fast install BrowseNOW
+odus fastplus install ProWhiteboard
+odus ufa install GeoCheats
+odus multi-package install BitFire ByteLock Commands
+```
+
+Odus chooses a compatible release asset for your OS and CPU, downloads it to
+`~/Downloads/Odus/<app>/` (or `--to <folder>`), checks its size and SHA-256 when
+provided by GitHub, extracts supported archives, and opens the installer or app.
+Repositories without a compatible release report that and show their release page.
+`--dry-run` previews the asset without downloading or opening it.
+`--with <manager>` explicitly uses a system package manager instead.
 
 ## Compression
 
