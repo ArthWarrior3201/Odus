@@ -358,7 +358,7 @@
     const out = [];
     for (let page = 1; page <= 10; page++) {
       const batch = await getJSON(API + "/releases?per_page=100&page=" + page);
-      out.push(...batch.filter(r => !r.draft));
+      out.push(...batch.filter(r => !r.draft && !r.tag_name.startsWith("otk-v")));
       if (batch.length < 100) break;
     }
     return out;

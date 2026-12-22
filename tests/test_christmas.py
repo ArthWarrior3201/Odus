@@ -49,7 +49,19 @@ class ChristmasUpdate(unittest.TestCase):
             argv = ["ufa", "install", "otk", "--yes"]
             self.assertEqual(odus.main(argv), 1)
             self.assertFalse(odus.otk_path().exists())
-            self.assertEqual(odus.main(argv), 0)
+            import hashlib
+            data = (Path(__file__).parents[1] / "otk/otk.sh").read_bytes()
+            def release(tag, compatibility):
+                name = "otk-linux-odus-" + compatibility + ".sh"
+                url = f"https://github.com/ArthWarrior3201/Odus/releases/download/{tag}/{name}"
+                return {"tag_name": tag, "assets": [{"name": name, "browser_download_url": url,
+                        "size": len(data), "digest": "sha256:" + hashlib.sha256(data).hexdigest()}]}
+            releases = [release("otk-v0.3", "1.3"), release("otk-v0.1", "1.2"), release("otk-v0.2", "1.2_1.3")]
+            with patch.object(odus, "github_json", return_value=releases), patch.object(
+                odus.urllib.request, "urlopen", return_value=io.BytesIO(data)
+            ):
+                self.assertIn("otk-v0.2", odus.otk_asset()["browser_download_url"])
+                self.assertEqual(odus.main(argv), 0)
             self.assertTrue(odus.otk_path().is_file())
             self.assertEqual(odus.main(["otk", "help"]), 0)
 

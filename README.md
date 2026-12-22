@@ -79,7 +79,10 @@ own disk writes. Network and storage speed can reduce actual throughput.
 ### Linux network diagnostics
 
 Run `odus fast install otk` and accept the ethical-use and responsibility notice.
-Every preset requires an explicit yes, even with `--yes`. Use `odus otk help` or
+OTK ships separately as an `otk-vX.Y` GitHub release. The Linux asset lists
+tested Odus versions, for example `otk-linux-odus-1.2_1.3.sh`. Odus picks the
+highest compatible version and verifies the GitHub release digest before replacing
+the local toolkit. Every preset requires an explicit yes, even with `--yes`. Use `odus otk help` or
 `odus otk health` for local diagnostics. Reports cover interfaces, routes, DNS
 configuration, link statistics, traffic counters and socket summaries. Link, route
 and socket reports use the Linux iproute2 utilities.
