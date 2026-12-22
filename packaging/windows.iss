@@ -1,7 +1,7 @@
 [Setup]
 AppId=ArthWarrior3201.Odus
 AppName=Odus
-AppVersion=1.1
+AppVersion=1.2
 DefaultDirName={localappdata}\Programs\Odus
 DefaultGroupName=Odus
 PrivilegesRequired=lowest

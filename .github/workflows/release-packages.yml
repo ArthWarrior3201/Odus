@@ -1,8 +1,7 @@
-name: Build Windows and Linux release packages
+name: Stage Odus 1.2 installers
 on:
   workflow_dispatch:
-  push:
-    tags: ['v1.1']
+concurrency: odus-christmas-build
 permissions:
   contents: write
 jobs:
@@ -35,14 +34,15 @@ jobs:
         with:
           python-version: '3.13'
       - run: python build.py
+      - run: python -m unittest discover -s tests
       - name: Build Debian and RPM packages
         run: |
           sudo apt-get update
           sudo apt-get install -y rpm ruby ruby-dev build-essential
           sudo gem install --no-document fpm
           chmod +x dist/odus.sh
-          fpm -s dir -t deb -n odus -v 1.1 -a all -p dist/odus_1.1_all.deb dist/odus.sh=/usr/bin/odus
-          fpm -s dir -t rpm -n odus -v 1.1 -a noarch -p dist/odus-1.1.noarch.rpm --rpm-os linux dist/odus.sh=/usr/bin/odus
+          fpm -s dir -t deb -n odus -v 1.2 -a all -p dist/odus_1.2_all.deb dist/odus.sh=/usr/bin/odus
+          fpm -s dir -t rpm -n odus -v 1.2 -a noarch -p dist/odus-1.2.noarch.rpm --rpm-os linux dist/odus.sh=/usr/bin/odus
           dpkg-deb --info dist/*.deb
           rpm -qip dist/*.rpm
       - uses: actions/upload-artifact@v4
@@ -54,19 +54,42 @@ jobs:
             dist/*.rpm
             dist/odus.py
           if-no-files-found: error
-  release:
-    needs: [windows, linux]
-    if: startsWith(github.ref, 'refs/tags/')
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python build.py
+      - run: python packaging/macos.py
+      - run: dist/odus.command version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            dist/Odus.dmg
+            dist/Odus-macOS.app.zip
+            dist/odus.command
+          if-no-files-found: error
+  stage:
+    needs: [windows, linux, macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
           path: dist
-      - name: Upload to GitHub release
+      - name: Prepare draft from the tested commit
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --title "Odus 1.1" --notes "Odus 1.1"
-          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          set -euo pipefail
+          if gh release view v1.2 > /dev/null 2>&1; then
+            test "$(gh release view v1.2 --json isDraft -q .isDraft)" = true
+            gh release edit v1.2 --target "$GITHUB_SHA" --notes 'CHRISTMAS UPDATE!!!!!'
+          else
+            gh release create v1.2 --draft --target "$GITHUB_SHA" --title 'Odus 1.2' --notes 'CHRISTMAS UPDATE!!!!!'
+          fi
+          gh release upload v1.2 dist/* --clobber

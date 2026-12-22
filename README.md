@@ -58,9 +58,31 @@ Change your mind any time with `odus path add` or `odus path remove`.
 | *(none)*    | Standard. One thing at a time, default settings. Slowest.             | normal          |
 | `fast`      | Low CPU priority, a little parallel work. Gentlest on weak machines.  | lowest          |
 | `fastplus`  | Several things side by side.                                         | medium          |
-| `ufa`       | Ultra-Fast Actions: everything at once, high priority, graphics-card video encoding when available, never asks. | no mercy |
+| `ufa`       | Ultra-Fast Actions: everything at once, high priority, graphics-card video encoding when available, skips routine prompts. | no mercy |
 
 How much faster each preset is depends on your internet, disk, CPU and graphics.
+
+### Transfer limits
+
+| Preset | Download (MiB/s) | Disk writes (MiB/s) |
+| --- | ---: | ---: |
+| Standard | 2 | 4 |
+| fast | 6 | 12 |
+| fastplus | 20 | 40 |
+| ufa | 80 | 160 |
+
+Odus shares these limits across simultaneous direct downloads and GitHub installers,
+including disk writes during extraction. It passes download limits to yt-dlp, APT and DNF.
+External package managers, media conversion, Git and launched installers control their
+own disk writes. Network and storage speed can reduce actual throughput.
+
+### Linux network diagnostics
+
+Run `odus fast install otk` and accept the ethical-use and responsibility notice.
+Every preset requires an explicit yes, even with `--yes`. Use `odus otk help` or
+`odus otk health` for local diagnostics. Reports cover interfaces, routes, DNS
+configuration, link statistics, traffic counters and socket summaries. Link, route
+and socket reports use the Linux iproute2 utilities.
 
 ## Apps
 
@@ -90,7 +112,7 @@ dnf, pacman, zypper, apk, flatpak, snap, brew.
 
 ### ArthWarrior3201 apps
 
-Odus 1.1 recognizes every public repository under ArthWarrior3201 and refreshes
+Odus 1.2 recognizes every public repository under ArthWarrior3201 and refreshes
 its repository catalog from GitHub, so new repositories are discovered automatically.
 
 ```
@@ -143,6 +165,10 @@ odus decompress-app Adobe Premiere Pro 2026   undo it
 
 ## Downloads
 
+Use `odus fastplus download-file "https://example.org/file"` for direct HTTP(S) files,
+including URLs without a file extension. Add `--to ~/Downloads` to select a folder.
+YouTube links use yt-dlp. Odus requires explicit permission before installing yt-dlp.
+
 ```
 odus download "https://www.youtube.com/watch?v=..."   video (yt-dlp, 1000+ sites)
 odus download "https://youtu.be/..." --audio          MP3 only
@@ -187,18 +213,11 @@ Where it works:
 Typos and synonyms are understood: `odus fsat isntall git`,
 `odus ufa upgrade-applications`, `odus compres video.mp4`.
 
-## Making a release
+## Christmas release
 
-1. Set `VERSION` in `odus.py`.
-2. Run `python build.py`. It writes `dist/odus.bat` (Windows),
-   `dist/odus.command` (macOS), `dist/odus.sh` (Linux) and `dist/odus.py`
-   (plain source). Each is the whole program in one file.
-3. On GitHub, create a release tagged `v<VERSION>` (for example `v0.1`) and
-   upload all four files.
-
-The private Python that the launchers can download is pinned in `build.py`
-(`PY_VERSION` and its SHA-256 fingerprints). To move to a newer Python, update
-the version and the fingerprints there.
+Run the staging workflow from main to build all three platforms and prepare the
+v1.2 draft. The scheduled workflow validates the draft and publishes on December 24,
+2026 at 19:15 IST. Manual publication workflow runs only check readiness.
 
 ## Download page
 
