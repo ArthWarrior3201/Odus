@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Odus
+Comment=Install apps and manage downloads
+Exec=/opt/odus/Odus
+Icon=odus
+Terminal=false
+Categories=System;Utility;

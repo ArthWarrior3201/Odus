@@ -12,14 +12,14 @@ SolidCompression=yes
 UninstallDisplayName=Odus
 
 [Files]
-Source: "..\dist\odus.bat"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\Odus\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Odus"; Filename: "{cmd}"; Parameters: "/k ""{app}\odus.bat"""; WorkingDir: "{userdocs}"
-Name: "{autodesktop}\Odus"; Filename: "{cmd}"; Parameters: "/k ""{app}\odus.bat"""; WorkingDir: "{userdocs}"; Tasks: desktopicon
+Name: "{group}\Odus"; Filename: "{app}\Odus.exe"; WorkingDir: "{userdocs}"
+Name: "{autodesktop}\Odus"; Filename: "{app}\Odus.exe"; WorkingDir: "{userdocs}"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Run]
-Filename: "{cmd}"; Parameters: "/k ""{app}\odus.bat"""; WorkingDir: "{userdocs}"; Description: "Open Odus"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\Odus.exe"; WorkingDir: "{userdocs}"; Description: "Open Odus"; Flags: postinstall nowait skipifsilent

@@ -30,7 +30,7 @@ jobs:
             metadata=$(gh release view "$TAG" --json assets,isDraft,body)
             if [[ $(jq -r '.isDraft' <<< "$metadata") == false ]]; then exit 0; fi
             jq -e '.body == "CHRISTMAS UPDATE!!!!!"' <<< "$metadata"
-            for asset in odus.py odus.sh odus.bat odus.command Odus-Setup.exe Odus.dmg Odus-macOS.app.zip odus_1.2_all.deb odus-1.2.noarch.rpm; do
+            for asset in odus.py odus.sh odus.bat odus.command Odus-Setup.exe Odus.dmg Odus-macOS.app.zip odus_1.2_amd64.deb odus-1.2.x86_64.rpm; do
               jq -e --arg file "$asset" 'any(.assets[]; .name == $file and .state == "uploaded" and .size > 0)' <<< "$metadata"
             done
           }

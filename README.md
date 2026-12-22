@@ -2,7 +2,9 @@
 
 # Odus
 
-Odus works the same way on Windows, macOS and Linux.
+The native desktop installers include the runtime and SSH client. Open the app
+and choose SSH connection to keep a remote window open alongside local commands.
+The portable scripts are also available for command-line use.
 
 ```
 odus [preset] [multi-package] <command> [what...] [options]
@@ -218,7 +220,7 @@ Typos and synonyms are understood: `odus fsat isntall git`,
 
 ## Christmas release
 
-Run the staging workflow from main to build all three platforms and prepare the
+Run the staging workflow from main for Windows and Linux. Build the Mac desktop from the pinned Commands revision with DESKTOP_PRODUCT=Odus and attach its DMG and app ZIP to the
 v1.2 draft. The scheduled workflow validates the draft and publishes on December 24,
 2026 at 19:15 IST. Manual publication workflow runs only check readiness.
 
